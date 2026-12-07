@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     ConfigEntryNotReady,
@@ -25,23 +26,37 @@ from .const import (
     CONF_COUNTRY_CODE,
     CONF_DEVICE_PROFILE,
     CONF_GPS_POLL_INTERVAL,
+    CONF_NEARBY_FAST_CHARGE_ONLY,
+    CONF_NEARBY_MAX_DISTANCE,
     CONF_LANGUAGE,
     CONF_POLL_INTERVAL,
     CONF_TARGET_BRAND,
     DEFAULT_BASE_URL,
     DEFAULT_COUNTRY_CODE,
     DEFAULT_GPS_POLL_INTERVAL,
+    DEFAULT_NEARBY_FAST_CHARGE_ONLY,
+    DEFAULT_NEARBY_MAX_DISTANCE,
     DEFAULT_LANGUAGE,
     DEFAULT_POLL_INTERVAL,
     DEFAULT_TARGET_BRAND,
     DOMAIN,
+    HOT_RELOAD_OPTION_KEYS,
     MAX_GPS_POLL_INTERVAL,
+    MAX_NEARBY_MAX_DISTANCE,
     MAX_POLL_INTERVAL,
     MIN_GPS_POLL_INTERVAL,
+    MIN_NEARBY_MAX_DISTANCE,
     MIN_POLL_INTERVAL,
     PLATFORMS,
 )
-from .coordinator import BydApi, BydDataUpdateCoordinator, BydGpsUpdateCoordinator
+from .adaptive import AdaptivePollController, AdaptiveSettings, PresenceWatcher
+from .coordinator import (
+    BydApi,
+    BydDataUpdateCoordinator,
+    BydGpsUpdateCoordinator,
+    BydNearbyUpdateCoordinator,
+    gcj02_to_wgs84,
+)
 from .device_fingerprint import async_generate_device_profile
 
 _LOGGER = logging.getLogger(__name__)
@@ -53,6 +68,15 @@ def _sanitize_interval(value: int, default: int, min_value: int, max_value: int)
     except (TypeError, ValueError):
         return default
     return max(min_value, min(max_value, parsed))
+
+
+def _sanitize_distance(value: Any) -> float:
+    """Clamp the nearby search radius to the supported range."""
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return DEFAULT_NEARBY_MAX_DISTANCE
+    return max(MIN_NEARBY_MAX_DISTANCE, min(MAX_NEARBY_MAX_DISTANCE, parsed))
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -113,11 +137,41 @@ def _apply_poll_intervals_from_options(
         MIN_GPS_POLL_INTERVAL,
         MAX_GPS_POLL_INTERVAL,
     )
-
     for coordinator in entry_data.get("coordinators", {}).values():
-        coordinator.set_poll_interval(poll_interval)
+        if hasattr(coordinator, "set_base_poll_interval"):
+            coordinator.set_base_poll_interval(poll_interval)
+        else:
+            coordinator.set_poll_interval(poll_interval)
     for gps_coordinator in entry_data.get("gps_coordinators", {}).values():
-        gps_coordinator.set_poll_interval(gps_interval)
+        if hasattr(gps_coordinator, "set_base_poll_interval"):
+            gps_coordinator.set_base_poll_interval(gps_interval)
+        else:
+            gps_coordinator.set_poll_interval(gps_interval)
+    nearby_max_distance = _sanitize_distance(
+        entry.options.get(CONF_NEARBY_MAX_DISTANCE, DEFAULT_NEARBY_MAX_DISTANCE)
+    )
+    nearby_fast_charge_only = bool(
+        entry.options.get(
+            CONF_NEARBY_FAST_CHARGE_ONLY, DEFAULT_NEARBY_FAST_CHARGE_ONLY
+        )
+    )
+    for nearby_coordinator in entry_data.get("nearby_coordinators", {}).values():
+        nearby_coordinator.set_max_distance(nearby_max_distance)
+        nearby_coordinator.set_fast_charge_only(nearby_fast_charge_only)
+        nearby_coordinator.async_update_listeners()
+
+    # Adaptive settings are entry-level: re-apply them to every controller.
+    settings = AdaptiveSettings.from_options(dict(entry.options))
+    for controller in entry_data.get("adaptive_controllers", {}).values():
+        controller.update_settings(settings)
+
+    watcher: PresenceWatcher | None = entry_data.get("presence_watcher")
+    if watcher is not None:
+        watcher.update(
+            settings.presence_trackers,
+            settings.presence_radius,
+            settings.presence_near_radius,
+        )
 
 
 async def _async_handle_entry_update(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -134,9 +188,9 @@ async def _async_handle_entry_update(hass: HomeAssistant, entry: ConfigEntry) ->
         for key in set(previous_options) | set(current_options)
         if previous_options.get(key) != current_options.get(key)
     }
-    poll_keys = {CONF_POLL_INTERVAL, CONF_GPS_POLL_INTERVAL, CONF_AC_TEMPERATURE}
+    hot_keys = HOT_RELOAD_OPTION_KEYS | {CONF_AC_TEMPERATURE}
 
-    if changed_keys and changed_keys.issubset(poll_keys):
+    if changed_keys and changed_keys.issubset(hot_keys):
         _apply_poll_intervals_from_options(entry, entry_data)
         return
 
@@ -173,6 +227,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         MIN_GPS_POLL_INTERVAL,
         MAX_GPS_POLL_INTERVAL,
     )
+    nearby_max_distance = _sanitize_distance(
+        entry.options.get(CONF_NEARBY_MAX_DISTANCE, DEFAULT_NEARBY_MAX_DISTANCE)
+    )
+    nearby_fast_charge_only = bool(
+        entry.options.get(
+            CONF_NEARBY_FAST_CHARGE_ONLY, DEFAULT_NEARBY_FAST_CHARGE_ONLY
+        )
+    )
 
     async def _fetch_vehicles(client: BydClient) -> list:
         return await client.get_vehicles()
@@ -194,6 +256,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     coordinators: dict[str, BydDataUpdateCoordinator] = {}
     gps_coordinators: dict[str, BydGpsUpdateCoordinator] = {}
+    nearby_coordinators: dict[str, BydNearbyUpdateCoordinator] = {}
 
     for vehicle in vehicles:
         vin = vehicle.get("vin", "") if isinstance(vehicle, dict) else vehicle.vin
@@ -213,8 +276,90 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             gps_interval,
             vehicle_info=vehicle_info,
         )
+        nearby_coordinator = BydNearbyUpdateCoordinator(
+            hass,
+            api,
+            vin,
+            gps_coordinator,
+            telemetry_coordinator,
+            vehicle_info=vehicle_info,
+            max_distance=nearby_max_distance,
+            fast_charge_only=nearby_fast_charge_only,
+        )
         coordinators[vin] = telemetry_coordinator
         gps_coordinators[vin] = gps_coordinator
+        nearby_coordinators[vin] = nearby_coordinator
+
+    # ------------------------------------------------------------------
+    # Adaptive polling + presence-driven early wake-up
+    # ------------------------------------------------------------------
+    adaptive_settings = AdaptiveSettings.from_options(dict(entry.options))
+    adaptive_controllers: dict[str, AdaptivePollController] = {}
+    unregisters: list[Any] = []
+
+    for vin, telemetry_coordinator in coordinators.items():
+        controller = AdaptivePollController(
+            hass=hass,
+            settings=adaptive_settings,
+            vin=vin,
+        )
+        unregisters.append(telemetry_coordinator.attach_adaptive(controller))
+        gps_coordinator = gps_coordinators.get(vin)
+        if gps_coordinator is not None:
+            unregisters.append(gps_coordinator.attach_adaptive(controller))
+        adaptive_controllers[vin] = controller
+
+    _LOGGER.debug(
+        "Adaptive polling: enabled=%s parked=%ss driving=%ss charging=%ss",
+        adaptive_settings.enabled,
+        adaptive_settings.parked,
+        adaptive_settings.driving,
+        adaptive_settings.charging,
+    )
+
+    def _on_presence_move(entity_id: str, distance: float) -> None:
+        """Phone moved significantly: poll now and open a boost window."""
+        _LOGGER.debug(
+            "Presence trigger %s (%.0f m) -> refreshing %s vehicle(s)",
+            entity_id,
+            distance,
+            len(adaptive_controllers),
+        )
+        for controller in adaptive_controllers.values():
+            controller.boost(reason=f"presence:{entity_id}")
+        for coordinator in coordinators.values():
+            hass.async_create_task(coordinator.async_force_refresh())
+        for gps_coordinator in gps_coordinators.values():
+            hass.async_create_task(gps_coordinator.async_force_refresh())
+
+    def _vehicle_position() -> tuple[float, float] | None:
+        """Latest known vehicle position, normalised to WGS-84.
+
+        The BYD cloud returns GCJ-02 coordinates while the Home Assistant
+        companion app reports WGS-84, so both must be normalised before they
+        are compared - otherwise the datum offset alone (a few hundred metres
+        in China) would corrupt the "is the phone near the car" test.
+        """
+        for gps_coordinator in gps_coordinators.values():
+            data = gps_coordinator.data
+            lat = getattr(data, "latitude", None)
+            lon = getattr(data, "longitude", None)
+            try:
+                if lat is not None and lon is not None:
+                    return gcj02_to_wgs84(float(lat), float(lon))
+            except (TypeError, ValueError):
+                continue
+        return None
+
+    presence_watcher = PresenceWatcher(
+        hass,
+        _on_presence_move,
+        entity_ids=adaptive_settings.presence_trackers,
+        radius_m=adaptive_settings.presence_radius,
+        position_provider=_vehicle_position,
+        near_radius_m=adaptive_settings.presence_near_radius,
+    )
+    presence_watcher.start()
 
     try:
         # Refresh all vehicles concurrently so multi-vehicle setups don't
@@ -235,18 +380,54 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             ),
             return_exceptions=True,
         )
+        # Nearby stations depend on a fresh GPS fix; failures here must not
+        # block the entry because the vehicle may simply be offline.
+        _LOGGER.debug("Running first refresh for BYD nearby coordinators")
+        nearby_results = await asyncio.gather(
+            *(
+                coordinator.async_config_entry_first_refresh()
+                for coordinator in nearby_coordinators.values()
+            ),
+            return_exceptions=True,
+        )
+        for vin, result in zip(nearby_coordinators, nearby_results):
+            if isinstance(result, BaseException):
+                _LOGGER.debug(
+                    "Initial nearby refresh failed for %s: %s", vin[-6:], result
+                )
+        # Piggyback on the telemetry poll from now on: same round-trip, no
+        # extra timer and therefore no extra requests.
+        for nearby_coordinator in nearby_coordinators.values():
+            unregisters.append(nearby_coordinator.attach_to_telemetry())
+
         for result in results:
             if isinstance(result, BaseException):
                 raise result
     except Exception as exc:  # noqa: BLE001
+        presence_watcher.stop()
+        for unregister in unregisters:
+            unregister()
         raise ConfigEntryNotReady from exc
 
     hass.data[DOMAIN][entry.entry_id] = {
         "api": api,
         "coordinators": coordinators,
         "gps_coordinators": gps_coordinators,
+        "nearby_coordinators": nearby_coordinators,
+        "adaptive_controllers": adaptive_controllers,
+        "presence_watcher": presence_watcher,
         "options_snapshot": dict(entry.options),
     }
+
+    @callback
+    def _async_shutdown_adaptive() -> None:
+        presence_watcher.stop()
+        for controller in adaptive_controllers.values():
+            controller.shutdown()
+        for unregister in unregisters:
+            unregister()
+
+    entry.async_on_unload(_async_shutdown_adaptive)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

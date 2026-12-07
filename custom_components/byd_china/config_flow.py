@@ -8,6 +8,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .pybyd_china.client import BydClient
@@ -20,25 +21,62 @@ from .pybyd_china.exceptions import (
 )
 
 from .const import (
+    CONF_ADAPTIVE_POLLING,
     CONF_BASE_URL,
+    CONF_CHARGING_INTERVAL,
+    CONF_DRIVING_INTERVAL,
+    CONF_PARKED_INTERVAL,
+    CONF_PRESENCE_BOOST_INTERVAL,
+    CONF_PRESENCE_BOOST_MINUTES,
+    CONF_PRESENCE_NEAR_RADIUS,
+    CONF_PRESENCE_RADIUS,
+    CONF_PRESENCE_TRACKERS,
     CONF_CONTROL_PIN,
     CONF_COUNTRY_CODE,
     CONF_DEBUG_DUMPS,
     CONF_DEVICE_PROFILE,
     CONF_GPS_POLL_INTERVAL,
+    CONF_NEARBY_FAST_CHARGE_ONLY,
+    CONF_NEARBY_MAX_DISTANCE,
     CONF_LANGUAGE,
     CONF_POLL_INTERVAL,
     CONF_TARGET_BRAND,
     COUNTRY_OPTIONS,
+    DEFAULT_ADAPTIVE_POLLING,
     DEFAULT_BASE_URL,
+    DEFAULT_CHARGING_INTERVAL,
+    DEFAULT_DRIVING_INTERVAL,
+    DEFAULT_PARKED_INTERVAL,
+    DEFAULT_PRESENCE_BOOST_INTERVAL,
+    DEFAULT_PRESENCE_BOOST_MINUTES,
+    DEFAULT_PRESENCE_NEAR_RADIUS,
+    DEFAULT_PRESENCE_RADIUS,
     DEFAULT_COUNTRY_CODE,
     DEFAULT_DEBUG_DUMPS,
     DEFAULT_GPS_POLL_INTERVAL,
+    DEFAULT_NEARBY_FAST_CHARGE_ONLY,
+    DEFAULT_NEARBY_MAX_DISTANCE,
     DEFAULT_LANGUAGE,
     DEFAULT_POLL_INTERVAL,
     DEFAULT_TARGET_BRAND,
     DOMAIN,
     BRAND_OPTIONS,
+    MAX_CHARGING_INTERVAL,
+    MAX_NEARBY_MAX_DISTANCE,
+    MAX_DRIVING_INTERVAL,
+    MAX_PARKED_INTERVAL,
+    MAX_PRESENCE_BOOST_INTERVAL,
+    MAX_PRESENCE_BOOST_MINUTES,
+    MAX_PRESENCE_NEAR_RADIUS,
+    MAX_PRESENCE_RADIUS,
+    MIN_CHARGING_INTERVAL,
+    MIN_NEARBY_MAX_DISTANCE,
+    MIN_DRIVING_INTERVAL,
+    MIN_PARKED_INTERVAL,
+    MIN_PRESENCE_BOOST_INTERVAL,
+    MIN_PRESENCE_BOOST_MINUTES,
+    MIN_PRESENCE_NEAR_RADIUS,
+    MIN_PRESENCE_RADIUS,
     get_country_connection_settings,
 )
 from .device_fingerprint import async_generate_device_profile
@@ -70,6 +108,12 @@ async def _validate_input(hass: HomeAssistant, data: dict[str, Any]) -> None:
 
 class BydVehicleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for BYD China."""
+
+    @staticmethod
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> "BydOptionsFlowHandler":
+        return BydOptionsFlowHandler()
 
     VERSION = 5
 
@@ -212,6 +256,8 @@ class BydVehicleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         options={
                             CONF_POLL_INTERVAL: DEFAULT_POLL_INTERVAL,
                             CONF_GPS_POLL_INTERVAL: DEFAULT_GPS_POLL_INTERVAL,
+                            CONF_NEARBY_MAX_DISTANCE: DEFAULT_NEARBY_MAX_DISTANCE,
+                            CONF_NEARBY_FAST_CHARGE_ONLY: DEFAULT_NEARBY_FAST_CHARGE_ONLY,
                             CONF_DEBUG_DUMPS: user_input[CONF_DEBUG_DUMPS],
                         },
                     )
@@ -315,3 +361,125 @@ class BydVehicleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reconfigure", data_schema=data_schema, errors=errors
         )
+
+
+def _num(min_v, max_v, step, unit):
+    """Build a box-mode number selector."""
+    return selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=min_v,
+            max=max_v,
+            step=step,
+            unit_of_measurement=unit,
+            mode=selector.NumberSelectorMode.BOX,
+        )
+    )
+
+
+class BydOptionsFlowHandler(config_entries.OptionsFlow):
+    """Options for adaptive polling and the presence-driven early wake-up."""
+
+    async def async_step_init(self, user_input=None):
+        """Manage the adaptive polling options."""
+        if user_input is not None:
+            options = {**self.config_entry.options, **user_input}
+            return self.async_create_entry(title="", data=options)
+
+        current = self.config_entry.options
+        d = {
+            CONF_ADAPTIVE_POLLING: current.get(
+                CONF_ADAPTIVE_POLLING, DEFAULT_ADAPTIVE_POLLING
+            ),
+            CONF_PARKED_INTERVAL: current.get(
+                CONF_PARKED_INTERVAL, DEFAULT_PARKED_INTERVAL
+            ),
+            CONF_DRIVING_INTERVAL: current.get(
+                CONF_DRIVING_INTERVAL, DEFAULT_DRIVING_INTERVAL
+            ),
+            CONF_CHARGING_INTERVAL: current.get(
+                CONF_CHARGING_INTERVAL, DEFAULT_CHARGING_INTERVAL
+            ),
+            CONF_PRESENCE_TRACKERS: current.get(CONF_PRESENCE_TRACKERS, []),
+            CONF_PRESENCE_RADIUS: current.get(
+                CONF_PRESENCE_RADIUS, DEFAULT_PRESENCE_RADIUS
+            ),
+            CONF_PRESENCE_NEAR_RADIUS: current.get(
+                CONF_PRESENCE_NEAR_RADIUS, DEFAULT_PRESENCE_NEAR_RADIUS
+            ),
+            CONF_PRESENCE_BOOST_INTERVAL: current.get(
+                CONF_PRESENCE_BOOST_INTERVAL, DEFAULT_PRESENCE_BOOST_INTERVAL
+            ),
+            CONF_PRESENCE_BOOST_MINUTES: current.get(
+                CONF_PRESENCE_BOOST_MINUTES, DEFAULT_PRESENCE_BOOST_MINUTES
+            ),
+            CONF_NEARBY_MAX_DISTANCE: current.get(
+                CONF_NEARBY_MAX_DISTANCE, DEFAULT_NEARBY_MAX_DISTANCE
+            ),
+            CONF_NEARBY_FAST_CHARGE_ONLY: current.get(
+                CONF_NEARBY_FAST_CHARGE_ONLY, DEFAULT_NEARBY_FAST_CHARGE_ONLY
+            ),
+        }
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_ADAPTIVE_POLLING, default=d[CONF_ADAPTIVE_POLLING]
+                ): selector.BooleanSelector(),
+                vol.Required(
+                    CONF_PARKED_INTERVAL, default=d[CONF_PARKED_INTERVAL]
+                ): _num(MIN_PARKED_INTERVAL, MAX_PARKED_INTERVAL, 30, "s"),
+                vol.Required(
+                    CONF_DRIVING_INTERVAL, default=d[CONF_DRIVING_INTERVAL]
+                ): _num(MIN_DRIVING_INTERVAL, MAX_DRIVING_INTERVAL, 10, "s"),
+                vol.Required(
+                    CONF_CHARGING_INTERVAL, default=d[CONF_CHARGING_INTERVAL]
+                ): _num(MIN_CHARGING_INTERVAL, MAX_CHARGING_INTERVAL, 30, "s"),
+                vol.Optional(
+                    CONF_PRESENCE_TRACKERS, default=d[CONF_PRESENCE_TRACKERS]
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(
+                        domain=["person", "device_tracker"],
+                        multiple=True,
+                    )
+                ),
+                vol.Required(
+                    CONF_PRESENCE_RADIUS, default=d[CONF_PRESENCE_RADIUS]
+                ): _num(MIN_PRESENCE_RADIUS, MAX_PRESENCE_RADIUS, 50, "m"),
+                vol.Required(
+                    CONF_PRESENCE_NEAR_RADIUS, default=d[CONF_PRESENCE_NEAR_RADIUS]
+                ): _num(MIN_PRESENCE_NEAR_RADIUS, MAX_PRESENCE_NEAR_RADIUS, 100, "m"),
+                vol.Required(
+                    CONF_PRESENCE_BOOST_INTERVAL,
+                    default=d[CONF_PRESENCE_BOOST_INTERVAL],
+                ): _num(
+                    MIN_PRESENCE_BOOST_INTERVAL,
+                    MAX_PRESENCE_BOOST_INTERVAL,
+                    10,
+                    "s",
+                ),
+                vol.Required(
+                    CONF_PRESENCE_BOOST_MINUTES,
+                    default=d[CONF_PRESENCE_BOOST_MINUTES],
+                ): _num(
+                    MIN_PRESENCE_BOOST_MINUTES,
+                    MAX_PRESENCE_BOOST_MINUTES,
+                    1,
+                    "min",
+                ),
+                vol.Required(
+                    CONF_NEARBY_MAX_DISTANCE,
+                    default=d[CONF_NEARBY_MAX_DISTANCE],
+                ): _num(
+                    MIN_NEARBY_MAX_DISTANCE,
+                    MAX_NEARBY_MAX_DISTANCE,
+                    0.5,
+                    "km",
+                ),
+                vol.Required(
+                    CONF_NEARBY_FAST_CHARGE_ONLY,
+                    default=d[CONF_NEARBY_FAST_CHARGE_ONLY],
+                ): selector.BooleanSelector(),
+            }
+        )
+
+        return self.async_show_form(step_id="init", data_schema=schema)

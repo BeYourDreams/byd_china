@@ -43,6 +43,10 @@ _LOGGER = logging.getLogger(__name__)
 
 USER_AGENT = "okhttp/4.12.0"
 
+# Nearby station endpoints (charging and fuel live under different gateways).
+_CHARGE_NEARBY_ENDPOINT = "/chargeMap/charge/api/station/nearby"
+_REFUEL_NEARBY_ENDPOINT = "/refuel/operator/api/v2/station/getNearbyStations"
+
 
 class BydClient:
     """Async BYD China API client."""
@@ -684,6 +688,83 @@ class BydClient:
 
         data = self._decrypt_respond_data(decoded.get("respondData", ""), req["content_key"])
         return data if isinstance(data, dict) else {}
+
+    # -----------------------------------------------------------------------
+    # Nearby charging / fuel stations
+    # -----------------------------------------------------------------------
+
+    @_retry_on_session_expired
+    async def get_nearby_charging_stations(
+        self, latitude: float, longitude: float
+    ) -> list[dict[str, Any]]:
+        """Return charging stations near the given position.
+
+        The charging endpoint reads ``lat``/``lng`` from the *outer* envelope
+        and returns a plain (unencrypted) ``respondData`` object.
+        """
+        now_ms = int(time.time() * 1000)
+        req = self._build_token_outer_envelope(now_ms, self._build_inner(now_ms))
+        req["outer"]["lat"] = str(latitude)
+        req["outer"]["lng"] = str(longitude)
+
+        decoded = await self._post_secure(_CHARGE_NEARBY_ENDPOINT, req["outer"])
+        if str(decoded.get("code", "")) != "0":
+            _LOGGER.warning(
+                "get_nearby_charging_stations failed: code=%s message=%s",
+                decoded.get("code"),
+                decoded.get("message", ""),
+            )
+            return []
+
+        respond = decoded.get("respondData")
+        if isinstance(respond, str):
+            respond = self._decrypt_respond_data(respond, req["content_key"])
+        if not isinstance(respond, dict):
+            return []
+        return respond.get("rows") or []
+
+    @_retry_on_session_expired
+    async def get_nearby_fuel_stations(
+        self,
+        latitude: float,
+        longitude: float,
+        *,
+        distance: int = 5000,
+        page_no: int = 1,
+        page_size: int = 20,
+    ) -> list[dict[str, Any]]:
+        """Return fuel stations near the given position.
+
+        Unlike the charging endpoint, this one expects ``lat``/``lng``/
+        ``distance`` inside the *encrypted* inner payload and returns an
+        encrypted ``respondData`` hex string.
+        """
+        now_ms = int(time.time() * 1000)
+        inner = {
+            **self._build_inner(now_ms),
+            "lat": str(latitude),
+            "lng": str(longitude),
+            "distance": str(distance),
+            "pageNo": page_no,
+            "pageSize": page_size,
+        }
+        req = self._build_token_outer_envelope(now_ms, inner)
+
+        decoded = await self._post_secure(_REFUEL_NEARBY_ENDPOINT, req["outer"])
+        if str(decoded.get("code", "")) != "0":
+            _LOGGER.warning(
+                "get_nearby_fuel_stations failed: code=%s message=%s",
+                decoded.get("code"),
+                decoded.get("message", ""),
+            )
+            return []
+
+        data = self._decrypt_respond_data(
+            decoded.get("respondData", ""), req["content_key"]
+        )
+        if not isinstance(data, dict):
+            return []
+        return data.get("rows") or []
 
     # -----------------------------------------------------------------------
     # Internal helpers

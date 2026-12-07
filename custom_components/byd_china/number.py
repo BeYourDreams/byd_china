@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
@@ -17,13 +18,25 @@ from .const import (
     AC_TEMP_MIN,
     AC_TEMP_STEP,
     CONF_AC_TEMPERATURE,
+    CONF_CHARGING_INTERVAL,
+    CONF_DRIVING_INTERVAL,
     CONF_GPS_POLL_INTERVAL,
+    CONF_PARKED_INTERVAL,
     CONF_POLL_INTERVAL,
     DEFAULT_AC_TEMPERATURE,
+    DEFAULT_CHARGING_INTERVAL,
+    DEFAULT_DRIVING_INTERVAL,
+    DEFAULT_PARKED_INTERVAL,
     DOMAIN,
+    MAX_CHARGING_INTERVAL,
+    MAX_DRIVING_INTERVAL,
     MAX_GPS_POLL_INTERVAL,
+    MAX_PARKED_INTERVAL,
     MAX_POLL_INTERVAL,
+    MIN_CHARGING_INTERVAL,
+    MIN_DRIVING_INTERVAL,
     MIN_GPS_POLL_INTERVAL,
+    MIN_PARKED_INTERVAL,
     MIN_POLL_INTERVAL,
 )
 from .coordinator import BydDataUpdateCoordinator, BydGpsUpdateCoordinator
@@ -75,6 +88,13 @@ async def async_setup_entry(
                 )
             )
 
+        for description in _ADAPTIVE_INTERVAL_DESCRIPTIONS:
+            entities.append(
+                BydAdaptiveIntervalNumber(
+                    hass, entry, coordinator, vin, vehicle, description
+                )
+            )
+
     async_add_entities(entities)
 
 
@@ -117,7 +137,7 @@ class BydRealtimePollIntervalNumber(BydVehicleEntity, BydPollIntervalNumberMixin
     @property
     def native_value(self) -> float:
         """Return poll interval in hours."""
-        return _sec_to_hours(self.coordinator.poll_interval_seconds)
+        return _sec_to_hours(self.coordinator.base_interval_seconds)
 
     async def async_set_native_value(self, value: float) -> None:
         """Set and persist poll interval."""
@@ -127,7 +147,10 @@ class BydRealtimePollIntervalNumber(BydVehicleEntity, BydPollIntervalNumberMixin
         # Entry-level setting: apply to every vehicle in this account.
         entry_data = self.hass.data[DOMAIN][self._entry.entry_id]
         for coordinator in entry_data["coordinators"].values():
-            coordinator.set_poll_interval(interval)
+            if hasattr(coordinator, "set_base_poll_interval"):
+                coordinator.set_base_poll_interval(interval)
+            else:
+                coordinator.set_poll_interval(interval)
 
         options = {**self._entry.options, CONF_POLL_INTERVAL: interval}
         if options != self._entry.options:
@@ -167,7 +190,7 @@ class BydGpsPollIntervalNumber(BydVehicleEntity, BydPollIntervalNumberMixin, Num
     @property
     def native_value(self) -> float:
         """Return GPS poll interval in hours."""
-        return _sec_to_hours(self._gps_coordinator.poll_interval_seconds)
+        return _sec_to_hours(self._gps_coordinator.base_interval_seconds)
 
     async def async_set_native_value(self, value: float) -> None:
         """Set and persist GPS poll interval."""
@@ -177,7 +200,10 @@ class BydGpsPollIntervalNumber(BydVehicleEntity, BydPollIntervalNumberMixin, Num
         # Entry-level setting: apply to every vehicle in this account.
         entry_data = self.hass.data[DOMAIN][self._entry.entry_id]
         for gps_coordinator in entry_data["gps_coordinators"].values():
-            gps_coordinator.set_poll_interval(interval)
+            if hasattr(gps_coordinator, "set_base_poll_interval"):
+                gps_coordinator.set_base_poll_interval(interval)
+            else:
+                gps_coordinator.set_poll_interval(interval)
 
         options = {**self._entry.options, CONF_GPS_POLL_INTERVAL: interval}
         if options != self._entry.options:
@@ -240,6 +266,116 @@ class BydAcTemperatureNumber(BydVehicleEntity, NumberEntity):
         temps[self._vin] = value
 
         options = {**self._entry.options, CONF_AC_TEMPERATURE: temps}
+        if options != self._entry.options:
+            self.hass.config_entries.async_update_entry(self._entry, options=options)
+        self.async_write_ha_state()
+
+
+# ---------------------------------------------------------------------------
+# Adaptive polling intervals
+# ---------------------------------------------------------------------------
+
+_MODE_ICONS = {
+    "parked": "mdi:car-brake-parking",
+    "driving": "mdi:car",
+    "charging": "mdi:battery-charging",
+}
+
+
+@dataclass(frozen=True, kw_only=True)
+class _AdaptiveIntervalDescription:
+    """Description of one adaptive interval number entity."""
+
+    key: str
+    option_key: str
+    default: int
+    min_value: int
+    max_value: int
+
+
+_ADAPTIVE_INTERVAL_DESCRIPTIONS: tuple[_AdaptiveIntervalDescription, ...] = (
+    _AdaptiveIntervalDescription(
+        key="parked_poll_interval",
+        option_key=CONF_PARKED_INTERVAL,
+        default=DEFAULT_PARKED_INTERVAL,
+        min_value=MIN_PARKED_INTERVAL,
+        max_value=MAX_PARKED_INTERVAL,
+    ),
+    _AdaptiveIntervalDescription(
+        key="driving_poll_interval",
+        option_key=CONF_DRIVING_INTERVAL,
+        default=DEFAULT_DRIVING_INTERVAL,
+        min_value=MIN_DRIVING_INTERVAL,
+        max_value=MAX_DRIVING_INTERVAL,
+    ),
+    _AdaptiveIntervalDescription(
+        key="charging_poll_interval",
+        option_key=CONF_CHARGING_INTERVAL,
+        default=DEFAULT_CHARGING_INTERVAL,
+        min_value=MIN_CHARGING_INTERVAL,
+        max_value=MAX_CHARGING_INTERVAL,
+    ),
+)
+
+
+class BydAdaptiveIntervalNumber(BydVehicleEntity, NumberEntity):
+    """Per-state polling interval used while adaptive polling is enabled.
+
+    Like the base intervals this is an entry-level setting: the value applies
+    to every vehicle in the account and is persisted in the entry options.
+    """
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_native_unit_of_measurement = UnitOfTime.SECONDS
+    _attr_mode = NumberMode.BOX
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        coordinator: BydDataUpdateCoordinator,
+        vin: str,
+        vehicle: Vehicle,
+        description: _AdaptiveIntervalDescription,
+    ) -> None:
+        self.hass = hass
+        self._entry = entry
+        self._vin = vin
+        self._vehicle = vehicle
+        self._description = description
+        self._attr_translation_key = description.key
+        self._attr_unique_id = f"{vin}_number_{description.key}"
+        self._attr_native_min_value = description.min_value
+        self._attr_native_max_value = description.max_value
+        self._attr_native_step = 30
+        self._attr_icon = _MODE_ICONS.get(description.key.split("_")[0])
+        super().__init__(coordinator)
+
+    @property
+    def native_value(self) -> int:
+        """Return the configured interval for this poll mode, in seconds."""
+        value = self._entry.options.get(
+            self._description.option_key, self._description.default
+        )
+        try:
+            parsed = int(float(value))
+        except (TypeError, ValueError):
+            return self._description.default
+        return max(
+            self._description.min_value, min(self._description.max_value, parsed)
+        )
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Set and persist the interval for this poll mode."""
+        interval = int(float(value))
+        interval = max(
+            self._description.min_value, min(self._description.max_value, interval)
+        )
+
+        # Entry-level setting: the options update listener re-applies it to
+        # every vehicle's adaptive controller without reloading the entry.
+        options = {**self._entry.options, self._description.option_key: interval}
         if options != self._entry.options:
             self.hass.config_entries.async_update_entry(self._entry, options=options)
         self.async_write_ha_state()

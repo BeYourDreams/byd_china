@@ -6,6 +6,8 @@ import asyncio
 import json
 import logging
 import math
+from dataclasses import dataclass, field
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from time import perf_counter
@@ -40,6 +42,8 @@ from .const import (
     DEFAULT_DEBUG_DUMPS,
     DEFAULT_TARGET_BRAND,
     DOMAIN,
+    FAST_CHARGE_MIN_VOLTAGE,
+    POLL_MODE_DRIVING,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -286,10 +290,14 @@ class BydDataUpdateCoordinator(DataUpdateCoordinator[VehicleSnapshot | None]):
         self._vin = vin
         self._vehicle_info = vehicle_info
         self._fixed_interval = timedelta(seconds=poll_interval)
+        self._base_interval = timedelta(seconds=poll_interval)
         self._polling_enabled = True
         self._force_next_refresh = False
         self._is_shared = False
         self._pin_verified: bool = False
+        # Set by __init__.py when adaptive polling is configured.
+        self._adaptive: Any = None
+        self._last_poll_mode: str = "parked"
 
         # Build a Vehicle model from the vehicle_info dict for entity compatibility.
         # BydTimestamp handles CN Java-style date strings (e.g. "Mon Aug 12 00:00:00 CST 2024").
@@ -448,6 +456,7 @@ class BydDataUpdateCoordinator(DataUpdateCoordinator[VehicleSnapshot | None]):
                 "Telemetry refresh succeeded: vin=%s",
                 self._vin[-6:],
             )
+            self._update_poll_mode(realtime)
             return snapshot
         except _AUTH_ERRORS as exc:
             await self._api._invalidate_client()
@@ -455,6 +464,74 @@ class BydDataUpdateCoordinator(DataUpdateCoordinator[VehicleSnapshot | None]):
         except _RECOVERABLE_ERRORS as exc:
             _LOGGER.warning("Telemetry fetch failed (keeping stale data): vin=%s, error=%s", self._vin[-6:], exc)
             return self.data
+
+
+    # ------------------------------------------------------------------
+    # Adaptive polling
+    # ------------------------------------------------------------------
+
+    def attach_adaptive(self, controller: Any) -> Callable[[], None]:
+        """Attach an AdaptivePollController and register this coordinator."""
+        self._adaptive = controller
+        return controller.register(self.apply_poll_interval, self.base_interval_seconds)
+
+    @property
+    def base_interval_seconds(self) -> int:
+        """Fallback interval used when adaptive polling is disabled."""
+        return int(self._base_interval.total_seconds())
+
+    def set_base_poll_interval(self, seconds: int) -> None:
+        """Change the fallback interval (used by the number entity)."""
+        self._base_interval = timedelta(seconds=seconds)
+        if self._adaptive is not None:
+            self._adaptive.set_base_interval(
+                self.apply_poll_interval, self.base_interval_seconds
+            )
+            self._adaptive.refresh()
+        else:
+            self.set_poll_interval(seconds)
+
+    def apply_poll_interval(self, seconds: int) -> None:
+        """Set the live interval without touching the configured fallback.
+
+        Assigning ``update_interval`` only affects the *next* scheduled run;
+        an already-armed timer keeps its old delay.  So when the interval gets
+        shorter (parked -> driving, or a presence boost) the pending sleep has
+        to be cut short explicitly, otherwise the car would stay on the long
+        schedule for up to a full parked interval.
+        """
+        seconds = max(30, int(seconds))
+        previous = self._fixed_interval
+        self._fixed_interval = timedelta(seconds=seconds)
+        if self._polling_enabled:
+            self.update_interval = self._fixed_interval
+        self.async_update_listeners()
+
+        if (
+            self._polling_enabled
+            and self._fixed_interval < previous
+            and not self._force_next_refresh
+        ):
+            # Debounced by HA, so a burst of changes collapses into one poll.
+            self.hass.async_create_task(self.async_request_refresh())
+
+    def _update_poll_mode(self, realtime: Any) -> None:
+        """Derive the poll mode from the fresh payload and inform the controller."""
+        from .adaptive import detect_poll_mode
+
+        mode = detect_poll_mode(realtime)
+        self._last_poll_mode = mode
+        if self._adaptive is not None:
+            self._adaptive.set_mode(mode)
+
+    @property
+    def poll_mode(self) -> str:
+        """Current adaptive poll mode (parked / driving / charging)."""
+        return self._last_poll_mode
+
+    @property
+    def adaptive_controller(self) -> Any:
+        return self._adaptive
 
     # Polling control
     @property
@@ -576,8 +653,56 @@ class BydGpsUpdateCoordinator(DataUpdateCoordinator[GpsInfo | None]):
         self._vin = vin
         self._vehicle_info = vehicle_info or {}
         self._fixed_interval = timedelta(seconds=poll_interval)
+        self._base_interval = timedelta(seconds=poll_interval)
         self._polling_enabled = True
         self._force_next_refresh = False
+        # Set by __init__.py when adaptive polling is configured.
+        self._adaptive: Any = None
+
+    # ------------------------------------------------------------------
+    # Adaptive polling
+    # ------------------------------------------------------------------
+
+    def attach_adaptive(self, controller: Any) -> Callable[[], None]:
+        """Attach an AdaptivePollController and register this coordinator."""
+        self._adaptive = controller
+        return controller.register(self.apply_poll_interval, self.base_interval_seconds)
+
+    @property
+    def base_interval_seconds(self) -> int:
+        """Fallback interval used when adaptive polling is disabled."""
+        return int(self._base_interval.total_seconds())
+
+    def set_base_poll_interval(self, seconds: int) -> None:
+        """Change the fallback interval (used by the number entity)."""
+        self._base_interval = timedelta(seconds=seconds)
+        if self._adaptive is not None:
+            self._adaptive.set_base_interval(
+                self.apply_poll_interval, self.base_interval_seconds
+            )
+            self._adaptive.refresh()
+        else:
+            self.set_poll_interval(seconds)
+
+    def apply_poll_interval(self, seconds: int) -> None:
+        """Set the live interval without touching the configured fallback."""
+        seconds = max(30, int(seconds))
+        previous = self._fixed_interval
+        self._fixed_interval = timedelta(seconds=seconds)
+        if self._polling_enabled:
+            self.update_interval = self._fixed_interval
+        self.async_update_listeners()
+
+        if (
+            self._polling_enabled
+            and self._fixed_interval < previous
+            and not self._force_next_refresh
+        ):
+            self.hass.async_create_task(self.async_request_refresh())
+
+    @property
+    def adaptive_controller(self) -> Any:
+        return self._adaptive
 
     @property
     def polling_enabled(self) -> bool:
@@ -641,3 +766,170 @@ class BydGpsUpdateCoordinator(DataUpdateCoordinator[GpsInfo | None]):
         except _RECOVERABLE_ERRORS as exc:
             _LOGGER.warning("GPS fetch failed: vin=%s, error=%s", self._vin, exc)
             return self.data
+
+# ---------------------------------------------------------------------------
+# Nearby charging / fuel stations
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class NearbySnapshot:
+    """Nearby charging and fuel stations around the vehicle."""
+
+    charging: list[dict[str, Any]]
+    fuel: list[dict[str, Any]]
+    latitude: float
+    longitude: float
+    updated: datetime
+    available: bool = True
+    max_distance: float = 0.0
+    """Radius in kilometres used to filter the candidates."""
+    charging_all: list[dict[str, Any]] = field(default_factory=list)
+    fuel_all: list[dict[str, Any]] = field(default_factory=list)
+    fast_charge_only: bool = False
+
+
+class BydNearbyUpdateCoordinator(DataUpdateCoordinator[NearbySnapshot]):
+    """Refresh the charging / fuel stations around the vehicle position.
+
+    The coordinator has no timer of its own: it is driven by the telemetry
+    coordinator's update listener, so the station lookups always happen in the
+    same cloud round-trip as the vehicle data instead of on an independent
+    schedule that would multiply the request count.
+    """
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        api: BydApi,
+        vin: str,
+        gps_coordinator: BydGpsUpdateCoordinator,
+        telemetry_coordinator: BydDataUpdateCoordinator,
+        vehicle_info: dict[str, Any] | None = None,
+        max_distance: float = 0.0,
+        fast_charge_only: bool = False,
+    ) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=f"{DOMAIN}_nearby_{vin[-6:]}",
+            update_interval=None,
+        )
+        self._api = api
+        self._vin = vin
+        self._gps = gps_coordinator
+        self._telemetry = telemetry_coordinator
+        self._vehicle_info = vehicle_info or {}
+        self._max_distance = float(max_distance or 0.0)
+        self._fast_charge_only = bool(fast_charge_only)
+
+    # ------------------------------------------------------------------
+    # Driven by the telemetry coordinator
+    # ------------------------------------------------------------------
+
+    def attach_to_telemetry(self) -> Callable[[], None]:
+        """Refresh right after every telemetry poll; returns the unsubscriber."""
+        return self._telemetry.async_add_listener(self._on_telemetry_update)
+
+    @callback
+    def _on_telemetry_update(self) -> None:
+        """Queue a station lookup for the cycle that just finished."""
+        if self._should_poll() or self.data is None or not self.data.available:
+            self.hass.async_create_task(self.async_request_refresh())
+
+    def _should_poll(self) -> bool:
+        """Only refresh while the vehicle is driving.
+
+        Station prices are irrelevant while the car is parked or charging, so
+        the network call is skipped and the previous snapshot is kept.
+        """
+        return getattr(self._telemetry, "poll_mode", None) == POLL_MODE_DRIVING
+
+    async def _async_update_data(self):
+        """Fetch nearby stations using the latest known vehicle position."""
+        gps = self._gps.data
+        latitude = getattr(gps, "latitude", None)
+        longitude = getattr(gps, "longitude", None)
+        now = datetime.now(UTC)
+
+        if latitude is None or longitude is None:
+            # The GPS coordinator may not have reported yet (or the vehicle is
+            # offline). Keep whatever we had instead of failing the entry.
+            if self.data is not None:
+                return self.data
+            return NearbySnapshot([], [], 0.0, 0.0, now, available=False)
+
+        try:
+            client = await self._api._ensure_client()
+            charging = await client.get_nearby_charging_stations(latitude, longitude)
+            fuel = await client.get_nearby_fuel_stations(latitude, longitude)
+        except _AUTH_ERRORS as exc:
+            await self._api._invalidate_client()
+            raise ConfigEntryAuthFailed(str(exc)) from exc
+        except _RECOVERABLE_ERRORS as exc:
+            _LOGGER.warning(
+                "Nearby stations fetch failed: vin=%s error=%s", self._vin, exc
+            )
+            if self.data is not None:
+                return self.data
+            return NearbySnapshot([], [], float(latitude), float(longitude), now, False)
+
+        charging_all = list(charging)
+        fuel_all = list(fuel)
+        if self._max_distance > 0:
+            charging = self._filter_by_distance(charging, self._max_distance)
+            fuel = self._filter_by_distance(fuel, self._max_distance)
+        if self._fast_charge_only:
+            charging = [s for s in charging if self._is_fast_charge(s)]
+
+        _LOGGER.debug(
+            "Nearby refresh: vin=%s charging=%s/%s fuel=%s/%s within %skm",
+            self._vin[-6:],
+            len(charging),
+            len(charging_all),
+            len(fuel),
+            len(fuel_all),
+            self._max_distance,
+        )
+        return NearbySnapshot(
+            charging=charging,
+            fuel=fuel,
+            latitude=float(latitude),
+            longitude=float(longitude),
+            updated=now,
+            max_distance=self._max_distance,
+            charging_all=charging_all,
+            fuel_all=fuel_all,
+            fast_charge_only=self._fast_charge_only,
+        )
+
+    @staticmethod
+    def _filter_by_distance(
+        stations: list[dict[str, Any]], max_distance: float
+    ) -> list[dict[str, Any]]:
+        """Keep only the stations within *max_distance* kilometres."""
+        kept: list[dict[str, Any]] = []
+        for station in stations:
+            try:
+                distance = float(station.get("distance"))
+            except (TypeError, ValueError):
+                continue
+            if distance <= max_distance:
+                kept.append(station)
+        return kept
+
+    def set_max_distance(self, max_distance: float) -> None:
+        """Update the candidate radius (called from the options flow)."""
+        self._max_distance = float(max_distance or 0.0)
+
+    def set_fast_charge_only(self, enabled: bool) -> None:
+        """Restrict charging candidates to DC fast chargers."""
+        self._fast_charge_only = bool(enabled)
+
+    @staticmethod
+    def _is_fast_charge(station: dict[str, Any]) -> bool:
+        """A charger is considered fast when its minimum voltage exceeds 220 V."""
+        try:
+            return float(station.get("voltageMin")) > FAST_CHARGE_MIN_VOLTAGE
+        except (TypeError, ValueError):
+            return False

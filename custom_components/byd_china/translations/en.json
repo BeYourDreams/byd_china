@@ -43,101 +43,300 @@
           "gps_active_interval": "GPS active interval (seconds)",
           "gps_inactive_interval": "GPS inactive interval (seconds)",
           "climate_duration": "Climate duration (time_span)",
-          "debug_dumps": "Debug dump API responses"
-        }
+          "debug_dumps": "Debug dump API responses",
+          "adaptive_polling": "Enable adaptive polling (parked / driving / charging)",
+          "parked_interval": "Parked poll interval (seconds)",
+          "driving_interval": "Driving poll interval (seconds)",
+          "charging_interval": "Charging poll interval (seconds)",
+          "presence_trackers": "Phone trackers that trigger an early poll",
+          "presence_radius": "Movement that counts as leaving (metres)",
+          "presence_near_radius": "Phone must be this close to the car (metres)",
+          "presence_boost_interval": "Temporary interval after a trigger (seconds)",
+          "presence_boost_minutes": "How long the speed-up lasts (minutes)",
+          "nearby_max_distance": "Nearby search radius",
+          "nearby_fast_charge_only": "Only DC fast chargers (min voltage > 220 V)"
+        },
+        "description": ""
       }
     }
   },
   "entity": {
     "button": {
-      "ac_on": { "name": "Turn on A/C" },
-      "ac_off": { "name": "Turn off A/C" },
-      "door_unlock": { "name": "Door unlock" },
-      "door_lock": { "name": "Door lock" },
-      "open_trunk": { "name": "Open trunk" },
-      "window_close": { "name": "Close windows" },
-      "find_car": { "name": "Find car" },
-      "flash_lights": { "name": "Flash lights" }
+      "ac_on": {
+        "name": "Turn on A/C"
+      },
+      "ac_off": {
+        "name": "Turn off A/C"
+      },
+      "door_unlock": {
+        "name": "Door unlock"
+      },
+      "door_lock": {
+        "name": "Door lock"
+      },
+      "open_trunk": {
+        "name": "Open trunk"
+      },
+      "window_close": {
+        "name": "Close windows"
+      },
+      "find_car": {
+        "name": "Find car"
+      },
+      "flash_lights": {
+        "name": "Flash lights"
+      }
     },
     "climate": {
-      "byd_climate": { "name": "Climate control" }
+      "byd_climate": {
+        "name": "Climate control"
+      }
     },
     "number": {
-      "realtime_poll_interval": { "name": "Telemetry poll interval (hours, all vehicles)" },
-      "gps_poll_interval": { "name": "GPS poll interval (hours, all vehicles)" },
-      "ac_temperature": { "name": "Default A/C temperature" }
+      "realtime_poll_interval": {
+        "name": "Telemetry poll interval (hours, all vehicles)"
+      },
+      "gps_poll_interval": {
+        "name": "GPS poll interval (hours, all vehicles)"
+      },
+      "ac_temperature": {
+        "name": "Default A/C temperature"
+      },
+      "parked_poll_interval": {
+        "name": "Parked poll interval"
+      },
+      "driving_poll_interval": {
+        "name": "Driving poll interval"
+      },
+      "charging_poll_interval": {
+        "name": "Charging poll interval"
+      }
     },
     "lock": {
-      "vehicle_lock": { "name": "Door locks" }
+      "vehicle_lock": {
+        "name": "Door locks"
+      }
     },
     "sensor": {
-      "vin": { "name": "VIN" },
-      "channel": { "name": "Brand channel" },
-      "c_car_type": { "name": "Car type" },
-      "auto_plate": { "name": "License plate" },
-      "auto_out_color": { "name": "Exterior color" },
-      "vehicle_image": { "name": "Vehicle image" },
-      "power_battery": { "name": "Power battery status" },
-      "charging_system": { "name": "Charging system" },
-      "srs": { "name": "SRS" },
-      "esp": { "name": "ESP" },
-      "braking_system": { "name": "Braking system" },
-      "abs_warning": { "name": "ABS warning" },
-      "steering_system": { "name": "Steering system" },
-      "power_system": { "name": "Power system" },
-      "oil_pressure_system": { "name": "Oil pressure system" },
-      "engine_status": { "name": "Engine status" },
-      "ect": { "name": "ECT" },
-      "tirepressure_system": { "name": "Tire pressure system" },
-      "small_ui_smart_charge_tips": { "name": "Charging state" },
-      "charging_power": { "name": "Charging power" },
-      "remaining_hours": { "name": "Charge remaining hours" },
-      "remaining_minutes": { "name": "Charge remaining minutes" },
-      "elec_percent": { "name": "Battery level" },
-      "ev_endurance": { "name": "EV range" },
-      "oil_percent": { "name": "Fuel level" },
-      "oil_endurance": { "name": "Fuel range" },
-      "hev_mileage": { "name": "HEV mileage" },
-      "total_mileage": { "name": "Odometer" },
-      "recent_50km_avg_consumption_combined": { "name": "Recent 50km avg consumption - combined" },
-      "recent_50km_avg_consumption_electric": { "name": "Recent 50km avg consumption - electric" },
-      "recent_50km_avg_consumption_fuel": { "name": "Recent 50km avg consumption - fuel" },
-      "cumulative_avg_consumption_combined": { "name": "Cumulative avg consumption - combined" },
-      "cumulative_avg_consumption_fuel": { "name": "Cumulative avg consumption - fuel" },
-      "cumulative_avg_consumption_electric": { "name": "Cumulative avg consumption - electric" },
-      "left_front_tire_pressure": { "name": "Front left tire pressure" },
-      "right_front_tire_pressure": { "name": "Front right tire pressure" },
-      "left_rear_tire_pressure": { "name": "Rear left tire pressure" },
-      "right_rear_tire_pressure": { "name": "Rear right tire pressure" },
-      "gps_latitude": { "name": "GPS latitude" },
-      "gps_longitude": { "name": "GPS longitude" },
-      "account_type": { "name": "Account type" },
-      "last_updated": { "name": "Last updated" },
-      "gps_last_updated": { "name": "GPS last updated" },
-      "left_front_door": { "name": "Front left door" },
-      "right_front_door": { "name": "Front right door" },
-      "left_rear_door": { "name": "Rear left door" },
-      "right_rear_door": { "name": "Rear right door" },
-      "trunk_lid": { "name": "Trunk" },
-      "left_front_door_lock": { "name": "Front left door lock" },
-      "right_front_door_lock": { "name": "Front right door lock" },
-      "left_rear_door_lock": { "name": "Rear left door lock" },
-      "right_rear_door_lock": { "name": "Rear right door lock" },
-      "left_front_window": { "name": "Front left window" },
-      "right_front_window": { "name": "Front right window" },
-      "right_rear_window": { "name": "Rear right window" },
-      "left_rear_window": { "name": "Rear left window" },
-      "skylight": { "name": "Skylight" },
-      "left_front_tire_status": { "name": "Front left tire status" },
-      "right_front_tire_status": { "name": "Front right tire status" },
-      "left_rear_tire_status": { "name": "Rear left tire status" },
-      "right_rear_tire_status": { "name": "Rear right tire status" },
-      "speed": { "name": "Speed" },
-      "power_gear": { "name": "Power gear" }
+      "vin": {
+        "name": "VIN"
+      },
+      "channel": {
+        "name": "Brand channel"
+      },
+      "c_car_type": {
+        "name": "Car type"
+      },
+      "auto_plate": {
+        "name": "License plate"
+      },
+      "auto_out_color": {
+        "name": "Exterior color"
+      },
+      "vehicle_image": {
+        "name": "Vehicle image"
+      },
+      "power_battery": {
+        "name": "Power battery status"
+      },
+      "charging_system": {
+        "name": "Charging system"
+      },
+      "srs": {
+        "name": "SRS"
+      },
+      "esp": {
+        "name": "ESP"
+      },
+      "braking_system": {
+        "name": "Braking system"
+      },
+      "abs_warning": {
+        "name": "ABS warning"
+      },
+      "steering_system": {
+        "name": "Steering system"
+      },
+      "power_system": {
+        "name": "Power system"
+      },
+      "oil_pressure_system": {
+        "name": "Oil pressure system"
+      },
+      "engine_status": {
+        "name": "Engine status"
+      },
+      "ect": {
+        "name": "ECT"
+      },
+      "tirepressure_system": {
+        "name": "Tire pressure system"
+      },
+      "small_ui_smart_charge_tips": {
+        "name": "Charging state"
+      },
+      "charging_power": {
+        "name": "Charging power"
+      },
+      "remaining_hours": {
+        "name": "Charge remaining hours"
+      },
+      "remaining_minutes": {
+        "name": "Charge remaining minutes"
+      },
+      "elec_percent": {
+        "name": "Battery level"
+      },
+      "ev_endurance": {
+        "name": "EV range"
+      },
+      "oil_percent": {
+        "name": "Fuel level"
+      },
+      "oil_endurance": {
+        "name": "Fuel range"
+      },
+      "hev_mileage": {
+        "name": "HEV mileage"
+      },
+      "total_mileage": {
+        "name": "Odometer"
+      },
+      "recent_50km_avg_consumption_combined": {
+        "name": "Recent 50km avg consumption - combined"
+      },
+      "recent_50km_avg_consumption_electric": {
+        "name": "Recent 50km avg consumption - electric"
+      },
+      "recent_50km_avg_consumption_fuel": {
+        "name": "Recent 50km avg consumption - fuel"
+      },
+      "cumulative_avg_consumption_combined": {
+        "name": "Cumulative avg consumption - combined"
+      },
+      "cumulative_avg_consumption_fuel": {
+        "name": "Cumulative avg consumption - fuel"
+      },
+      "cumulative_avg_consumption_electric": {
+        "name": "Cumulative avg consumption - electric"
+      },
+      "left_front_tire_pressure": {
+        "name": "Front left tire pressure"
+      },
+      "right_front_tire_pressure": {
+        "name": "Front right tire pressure"
+      },
+      "left_rear_tire_pressure": {
+        "name": "Rear left tire pressure"
+      },
+      "right_rear_tire_pressure": {
+        "name": "Rear right tire pressure"
+      },
+      "gps_latitude": {
+        "name": "GPS latitude"
+      },
+      "gps_longitude": {
+        "name": "GPS longitude"
+      },
+      "account_type": {
+        "name": "Account type"
+      },
+      "last_updated": {
+        "name": "Last updated"
+      },
+      "gps_last_updated": {
+        "name": "GPS last updated"
+      },
+      "left_front_door": {
+        "name": "Front left door"
+      },
+      "right_front_door": {
+        "name": "Front right door"
+      },
+      "left_rear_door": {
+        "name": "Rear left door"
+      },
+      "right_rear_door": {
+        "name": "Rear right door"
+      },
+      "trunk_lid": {
+        "name": "Trunk"
+      },
+      "left_front_door_lock": {
+        "name": "Front left door lock"
+      },
+      "right_front_door_lock": {
+        "name": "Front right door lock"
+      },
+      "left_rear_door_lock": {
+        "name": "Rear left door lock"
+      },
+      "right_rear_door_lock": {
+        "name": "Rear right door lock"
+      },
+      "left_front_window": {
+        "name": "Front left window"
+      },
+      "right_front_window": {
+        "name": "Front right window"
+      },
+      "right_rear_window": {
+        "name": "Rear right window"
+      },
+      "left_rear_window": {
+        "name": "Rear left window"
+      },
+      "skylight": {
+        "name": "Skylight"
+      },
+      "left_front_tire_status": {
+        "name": "Front left tire status"
+      },
+      "right_front_tire_status": {
+        "name": "Front right tire status"
+      },
+      "left_rear_tire_status": {
+        "name": "Rear left tire status"
+      },
+      "right_rear_tire_status": {
+        "name": "Rear right tire status"
+      },
+      "speed": {
+        "name": "Speed"
+      },
+      "power_gear": {
+        "name": "Power gear"
+      },
+      "poll_mode": {
+        "name": "Poll mode"
+      },
+      "effective_poll_interval": {
+        "name": "Effective poll interval"
+      },
+      "nearby_charge_cheapest": {
+        "name": "Cheapest charging station"
+      },
+      "nearby_charge_nearest": {
+        "name": "Nearest charging station"
+      },
+      "nearby_fuel_cheapest": {
+        "name": "Cheapest fuel station"
+      },
+      "nearby_fuel_nearest": {
+        "name": "Nearest fuel station"
+      },
+      "nearby_charging_all": {
+        "name": "All nearby charging stations"
+      },
+      "nearby_fuel_all": {
+        "name": "All nearby fuel stations"
+      }
     },
     "binary_sensor": {},
     "device_tracker": {
-      "location": { "name": "Location" }
+      "location": {
+        "name": "Location"
+      }
     }
   },
   "services": {
@@ -161,5 +360,79 @@
         }
       }
     }
+  },
+  "attribute_labels": {
+    "station_name": "Station name",
+    "address": "Address",
+    "distance": "Distance (km)",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "operator_name": "Operator",
+    "brand_name": "Brand",
+    "city": "City",
+    "province": "Province",
+    "updated": "Updated",
+    "candidates": "Candidates in range",
+    "max_distance": "Search radius (km)",
+    "count": "Count",
+    "electricity_fee": "Electricity fee (CNY/kWh)",
+    "service_fee": "Service fee (CNY/kWh)",
+    "origin_electricity_fee": "Electricity fee before discount",
+    "origin_service_fee": "Service fee before discount",
+    "electricity_fee_table": "Electricity fee schedule",
+    "service_fee_table": "Service fee schedule",
+    "origin_electricity_fee_table": "Electricity fee schedule before discount",
+    "origin_service_fee_table": "Service fee schedule before discount",
+    "total_price": "Total price (CNY/kWh)",
+    "ac_connector_count": "AC connectors",
+    "ac_idle_connector_count": "AC connectors idle",
+    "dc_connector_count": "DC connectors",
+    "dc_idle_connector_count": "DC connectors idle",
+    "fast_connector_count": "Fast connectors",
+    "fast_idle_connector_count": "Fast connectors idle",
+    "super_connector_count": "Super connectors",
+    "super_idle_connector_count": "Super connectors idle",
+    "flash_connector_count": "Flash connectors",
+    "flash_idle_connector_count": "Flash connectors idle",
+    "slow_connector_count": "Slow connectors",
+    "slow_idle_connector_count": "Slow connectors idle",
+    "vip_flash_connector_count": "VIP flash connectors",
+    "power_max": "Max power (kW)",
+    "power_min": "Min power (kW)",
+    "voltage_max": "Max voltage (V)",
+    "voltage_min": "Min voltage (V)",
+    "current_max": "Max current (A)",
+    "current_min": "Min current (A)",
+    "connector_types": "Connector types",
+    "station_status": "Station status",
+    "line_status": "Line status",
+    "open_to_public": "Open to the public",
+    "interoperable": "Interoperable",
+    "duplicate_station": "Duplicate station",
+    "supports_flash_charge": "Supports flash charging",
+    "feature_tags": "Feature tags",
+    "service_tags": "Service tags",
+    "extra_fee_explanation": "Extra fee explanation",
+    "data_timestamp": "Data timestamp",
+    "p92_channel_price": "92# channel price (CNY/L)",
+    "fuel_price_list": "Fuel price list",
+    "invoice_manner": "Invoice method",
+    "p95_channel_price": "95# channel price (CNY/L)",
+    "p98_channel_price": "98# channel price (CNY/L)",
+    "vin": "VIN",
+    "station_id_internal": "Internal station ID",
+    "station_id": "Station ID",
+    "operator_id": "Operator ID",
+    "operator_station_id": "Operator station ID",
+    "gd_latitude": "AMap latitude",
+    "gd_longitude": "AMap longitude",
+    "business_license": "Business licence",
+    "oil_retail_license": "Fuel retail licence",
+    "hazardous_license": "Hazardous goods licence",
+    "station_logo_small": "Station logo (small)",
+    "station_logo_huge": "Station logo (large)",
+    "stations": "Stations",
+    "tags": "Tags",
+    "fast_charge_only": "Fast chargers only"
   }
 }

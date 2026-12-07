@@ -414,10 +414,13 @@ class BydClimate(BydVehicleEntity, ClimateEntity):
         try:
             temp = float(value)
         except (TypeError, ValueError):
+            temp = None
+        # ``target_temperature`` may legitimately be None when the cloud has no
+        # reported set-point yet; guard the range check to avoid
+        # ``'<=' not supported between instances of 'int' and 'NoneType'``.
+        if temp is None or not (BYD_TEMP_MIN <= temp <= BYD_TEMP_MAX):
             temp = self.target_temperature
-        if not (BYD_TEMP_MIN <= temp <= BYD_TEMP_MAX):
-            temp = self.target_temperature
-        if not (BYD_TEMP_MIN <= temp <= BYD_TEMP_MAX):
+        if temp is None or not (BYD_TEMP_MIN <= temp <= BYD_TEMP_MAX):
             temp = DEFAULT_AC_TEMPERATURE
         return temp
 

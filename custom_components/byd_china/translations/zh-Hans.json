@@ -43,101 +43,300 @@
           "gps_active_interval": "GPS 活动间隔（秒）",
           "gps_inactive_interval": "GPS 非活动间隔（秒）",
           "climate_duration": "空调持续时间 (time_span)",
-          "debug_dumps": "调试转储API响应"
-        }
+          "debug_dumps": "调试转储API响应",
+          "adaptive_polling": "启用自适应轮询（按泊车/行驶/充电自动切换间隔）",
+          "parked_interval": "泊车轮询间隔（秒）",
+          "driving_interval": "行驶轮询间隔（秒）",
+          "charging_interval": "充电轮询间隔（秒）",
+          "presence_trackers": "用于触发提前轮询的手机定位实体",
+          "presence_radius": "判定“已移动”的距离（米）",
+          "presence_near_radius": "手机需在车辆附近的范围（米）",
+          "presence_boost_interval": "触发后的临时轮询间隔（秒）",
+          "presence_boost_minutes": "触发后的加速持续时长（分钟）",
+          "nearby_max_distance": "附近站点搜索半径（公里）",
+          "nearby_fast_charge_only": "仅显示快充站（最低电压 > 220V）"
+        },
+        "description": ""
       }
     }
   },
   "entity": {
     "button": {
-      "ac_on": { "name": "开启空调" },
-      "ac_off": { "name": "关闭空调" },
-      "door_unlock": { "name": "车门解锁" },
-      "door_lock": { "name": "车门上锁" },
-      "open_trunk": { "name": "打开后备箱" },
-      "window_close": { "name": "关闭车窗" },
-      "find_car": { "name": "寻车" },
-      "flash_lights": { "name": "闪灯" }
+      "ac_on": {
+        "name": "开启空调"
+      },
+      "ac_off": {
+        "name": "关闭空调"
+      },
+      "door_unlock": {
+        "name": "车门解锁"
+      },
+      "door_lock": {
+        "name": "车门上锁"
+      },
+      "open_trunk": {
+        "name": "打开后备箱"
+      },
+      "window_close": {
+        "name": "关闭车窗"
+      },
+      "find_car": {
+        "name": "寻车"
+      },
+      "flash_lights": {
+        "name": "闪灯"
+      }
     },
     "climate": {
-      "byd_climate": { "name": "空调控制" }
+      "byd_climate": {
+        "name": "空调控制"
+      }
     },
     "number": {
-      "realtime_poll_interval": { "name": "遥测轮询间隔（小时，所有车辆）" },
-      "gps_poll_interval": { "name": "GPS 轮询间隔（小时，所有车辆）" },
-      "ac_temperature": { "name": "默认空调温度" }
+      "realtime_poll_interval": {
+        "name": "遥测轮询间隔（小时，所有车辆）"
+      },
+      "gps_poll_interval": {
+        "name": "GPS 轮询间隔（小时，所有车辆）"
+      },
+      "ac_temperature": {
+        "name": "默认空调温度"
+      },
+      "parked_poll_interval": {
+        "name": "泊车轮询间隔"
+      },
+      "driving_poll_interval": {
+        "name": "行驶轮询间隔"
+      },
+      "charging_poll_interval": {
+        "name": "充电轮询间隔"
+      }
     },
     "lock": {
-      "vehicle_lock": { "name": "门锁" }
+      "vehicle_lock": {
+        "name": "门锁"
+      }
     },
     "sensor": {
-      "vin": { "name": "车辆识别码" },
-      "channel": { "name": "品牌" },
-      "c_car_type": { "name": "车型" },
-      "auto_plate": { "name": "车牌号" },
-      "auto_out_color": { "name": "外观颜色" },
-      "vehicle_image": { "name": "车辆图片" },
-      "power_battery": { "name": "动力电池状态" },
-      "charging_system": { "name": "充电系统" },
-      "srs": { "name": "安全气囊系统" },
-      "esp": { "name": "车身稳定系统" },
-      "braking_system": { "name": "制动系统" },
-      "abs_warning": { "name": "防抱死系统" },
-      "steering_system": { "name": "转向系统" },
-      "power_system": { "name": "动力系统状态" },
-      "oil_pressure_system": { "name": "机油压力系统" },
-      "engine_status": { "name": "发动机状态" },
-      "ect": { "name": "变速箱油温状态" },
-      "tirepressure_system": { "name": "胎压系统" },
-      "small_ui_smart_charge_tips": { "name": "充电状态" },
-      "charging_power": { "name": "充电功率" },
-      "remaining_hours": { "name": "剩余小时数" },
-      "remaining_minutes": { "name": "剩余分钟数" },
-      "elec_percent": { "name": "剩余电量" },
-      "ev_endurance": { "name": "纯电续航" },
-      "oil_percent": { "name": "剩余燃油" },
-      "oil_endurance": { "name": "燃油续航" },
-      "hev_mileage": { "name": "混动里程" },
-      "total_mileage": { "name": "总里程" },
-      "recent_50km_avg_consumption_combined": { "name": "最近50km平均能耗 - 综合" },
-      "recent_50km_avg_consumption_electric": { "name": "最近50km平均能耗 - 电耗" },
-      "recent_50km_avg_consumption_fuel": { "name": "最近50km平均能耗 - 油耗" },
-      "cumulative_avg_consumption_combined": { "name": "累计平均能耗 - 综合" },
-      "cumulative_avg_consumption_fuel": { "name": "累计平均能耗 - 油耗" },
-      "cumulative_avg_consumption_electric": { "name": "累计平均能耗 - 电耗" },
-      "left_front_tire_pressure": { "name": "左前胎压" },
-      "right_front_tire_pressure": { "name": "右前胎压" },
-      "left_rear_tire_pressure": { "name": "左后胎压" },
-      "right_rear_tire_pressure": { "name": "右后胎压" },
-      "gps_latitude": { "name": "纬度" },
-      "gps_longitude": { "name": "经度" },
-      "account_type": { "name": "账号类型" },
-      "last_updated": { "name": "最后更新" },
-      "gps_last_updated": { "name": "GPS 最后更新" },
-      "left_front_door": { "name": "左前车门" },
-      "right_front_door": { "name": "右前车门" },
-      "left_rear_door": { "name": "左后车门" },
-      "right_rear_door": { "name": "右后车门" },
-      "trunk_lid": { "name": "后备箱" },
-      "left_front_door_lock": { "name": "左前门锁" },
-      "right_front_door_lock": { "name": "右前门锁" },
-      "left_rear_door_lock": { "name": "左后门锁" },
-      "right_rear_door_lock": { "name": "右后门锁" },
-      "left_front_window": { "name": "左前车窗" },
-      "right_front_window": { "name": "右前车窗" },
-      "right_rear_window": { "name": "右后车窗" },
-      "left_rear_window": { "name": "左后车窗" },
-      "skylight": { "name": "天窗" },
-      "left_front_tire_status": { "name": "左前轮胎状态" },
-      "right_front_tire_status": { "name": "右前轮胎状态" },
-      "left_rear_tire_status": { "name": "左后轮胎状态" },
-      "right_rear_tire_status": { "name": "右后轮胎状态" },
-      "speed": { "name": "车速" },
-      "power_gear": { "name": "档位" }
+      "vin": {
+        "name": "车辆识别码"
+      },
+      "channel": {
+        "name": "品牌"
+      },
+      "c_car_type": {
+        "name": "车型"
+      },
+      "auto_plate": {
+        "name": "车牌号"
+      },
+      "auto_out_color": {
+        "name": "外观颜色"
+      },
+      "vehicle_image": {
+        "name": "车辆图片"
+      },
+      "power_battery": {
+        "name": "动力电池状态"
+      },
+      "charging_system": {
+        "name": "充电系统"
+      },
+      "srs": {
+        "name": "安全气囊系统"
+      },
+      "esp": {
+        "name": "车身稳定系统"
+      },
+      "braking_system": {
+        "name": "制动系统"
+      },
+      "abs_warning": {
+        "name": "防抱死系统"
+      },
+      "steering_system": {
+        "name": "转向系统"
+      },
+      "power_system": {
+        "name": "动力系统状态"
+      },
+      "oil_pressure_system": {
+        "name": "机油压力系统"
+      },
+      "engine_status": {
+        "name": "发动机状态"
+      },
+      "ect": {
+        "name": "变速箱油温状态"
+      },
+      "tirepressure_system": {
+        "name": "胎压系统"
+      },
+      "small_ui_smart_charge_tips": {
+        "name": "充电状态"
+      },
+      "charging_power": {
+        "name": "充电功率"
+      },
+      "remaining_hours": {
+        "name": "剩余小时数"
+      },
+      "remaining_minutes": {
+        "name": "剩余分钟数"
+      },
+      "elec_percent": {
+        "name": "剩余电量"
+      },
+      "ev_endurance": {
+        "name": "纯电续航"
+      },
+      "oil_percent": {
+        "name": "剩余燃油"
+      },
+      "oil_endurance": {
+        "name": "燃油续航"
+      },
+      "hev_mileage": {
+        "name": "混动里程"
+      },
+      "total_mileage": {
+        "name": "总里程"
+      },
+      "recent_50km_avg_consumption_combined": {
+        "name": "最近50km平均能耗 - 综合"
+      },
+      "recent_50km_avg_consumption_electric": {
+        "name": "最近50km平均能耗 - 电耗"
+      },
+      "recent_50km_avg_consumption_fuel": {
+        "name": "最近50km平均能耗 - 油耗"
+      },
+      "cumulative_avg_consumption_combined": {
+        "name": "累计平均能耗 - 综合"
+      },
+      "cumulative_avg_consumption_fuel": {
+        "name": "累计平均能耗 - 油耗"
+      },
+      "cumulative_avg_consumption_electric": {
+        "name": "累计平均能耗 - 电耗"
+      },
+      "left_front_tire_pressure": {
+        "name": "左前胎压"
+      },
+      "right_front_tire_pressure": {
+        "name": "右前胎压"
+      },
+      "left_rear_tire_pressure": {
+        "name": "左后胎压"
+      },
+      "right_rear_tire_pressure": {
+        "name": "右后胎压"
+      },
+      "gps_latitude": {
+        "name": "纬度"
+      },
+      "gps_longitude": {
+        "name": "经度"
+      },
+      "account_type": {
+        "name": "账号类型"
+      },
+      "last_updated": {
+        "name": "最后更新"
+      },
+      "gps_last_updated": {
+        "name": "GPS 最后更新"
+      },
+      "left_front_door": {
+        "name": "左前车门"
+      },
+      "right_front_door": {
+        "name": "右前车门"
+      },
+      "left_rear_door": {
+        "name": "左后车门"
+      },
+      "right_rear_door": {
+        "name": "右后车门"
+      },
+      "trunk_lid": {
+        "name": "后备箱"
+      },
+      "left_front_door_lock": {
+        "name": "左前门锁"
+      },
+      "right_front_door_lock": {
+        "name": "右前门锁"
+      },
+      "left_rear_door_lock": {
+        "name": "左后门锁"
+      },
+      "right_rear_door_lock": {
+        "name": "右后门锁"
+      },
+      "left_front_window": {
+        "name": "左前车窗"
+      },
+      "right_front_window": {
+        "name": "右前车窗"
+      },
+      "right_rear_window": {
+        "name": "右后车窗"
+      },
+      "left_rear_window": {
+        "name": "左后车窗"
+      },
+      "skylight": {
+        "name": "天窗"
+      },
+      "left_front_tire_status": {
+        "name": "左前轮胎状态"
+      },
+      "right_front_tire_status": {
+        "name": "右前轮胎状态"
+      },
+      "left_rear_tire_status": {
+        "name": "左后轮胎状态"
+      },
+      "right_rear_tire_status": {
+        "name": "右后轮胎状态"
+      },
+      "speed": {
+        "name": "车速"
+      },
+      "power_gear": {
+        "name": "档位"
+      },
+      "poll_mode": {
+        "name": "轮询状态"
+      },
+      "effective_poll_interval": {
+        "name": "当前轮询间隔"
+      },
+      "nearby_charge_cheapest": {
+        "name": "最便宜充电站"
+      },
+      "nearby_charge_nearest": {
+        "name": "最近充电站"
+      },
+      "nearby_fuel_cheapest": {
+        "name": "最便宜加油站"
+      },
+      "nearby_fuel_nearest": {
+        "name": "最近加油站"
+      },
+      "nearby_charging_all": {
+        "name": "附近全部充电站"
+      },
+      "nearby_fuel_all": {
+        "name": "附近全部加油站"
+      }
     },
     "binary_sensor": {},
     "device_tracker": {
-      "location": { "name": "地点" }
+      "location": {
+        "name": "地点"
+      }
     }
   },
   "services": {
@@ -161,5 +360,79 @@
         }
       }
     }
+  },
+  "attribute_labels": {
+    "station_name": "站点名称",
+    "address": "地址",
+    "distance": "距离（公里）",
+    "latitude": "纬度",
+    "longitude": "经度",
+    "operator_name": "运营商",
+    "brand_name": "品牌",
+    "city": "城市",
+    "province": "省份",
+    "updated": "更新时间",
+    "candidates": "范围内候选数",
+    "max_distance": "搜索半径（公里）",
+    "count": "数量",
+    "electricity_fee": "电费（元/度）",
+    "service_fee": "服务费（元/度）",
+    "origin_electricity_fee": "折扣前电费",
+    "origin_service_fee": "折扣前服务费",
+    "electricity_fee_table": "分时电费表",
+    "service_fee_table": "分时服务费表",
+    "origin_electricity_fee_table": "折扣前分时电费表",
+    "origin_service_fee_table": "折扣前分时服务费表",
+    "total_price": "综合单价（元/度）",
+    "ac_connector_count": "交流慢充枪数",
+    "ac_idle_connector_count": "交流慢充空闲",
+    "dc_connector_count": "直流快充枪数",
+    "dc_idle_connector_count": "直流快充空闲",
+    "fast_connector_count": "快充枪数",
+    "fast_idle_connector_count": "快充空闲",
+    "super_connector_count": "超充枪数",
+    "super_idle_connector_count": "超充空闲",
+    "flash_connector_count": "闪充枪数",
+    "flash_idle_connector_count": "闪充空闲",
+    "slow_connector_count": "慢充枪数",
+    "slow_idle_connector_count": "慢充空闲",
+    "vip_flash_connector_count": "VIP 闪充枪数",
+    "power_max": "最大功率（kW）",
+    "power_min": "最小功率（kW）",
+    "voltage_max": "最高电压（V）",
+    "voltage_min": "最低电压（V）",
+    "current_max": "最大电流（A）",
+    "current_min": "最小电流（A）",
+    "connector_types": "接口类型",
+    "station_status": "站点状态",
+    "line_status": "线路状态",
+    "open_to_public": "是否对外开放",
+    "interoperable": "是否互联互通",
+    "duplicate_station": "是否重复站点",
+    "supports_flash_charge": "是否支持闪充",
+    "feature_tags": "特性标签",
+    "service_tags": "服务标签",
+    "extra_fee_explanation": "附加费用说明",
+    "data_timestamp": "数据时间戳",
+    "p92_channel_price": "92# 渠道价（元/升）",
+    "fuel_price_list": "油品价格列表",
+    "invoice_manner": "开票方式",
+    "vin": "VIN",
+    "station_id_internal": "站点内部ID",
+    "station_id": "站点ID",
+    "operator_id": "运营商ID",
+    "operator_station_id": "运营商侧站点ID",
+    "gd_latitude": "高德纬度",
+    "gd_longitude": "高德经度",
+    "business_license": "营业执照",
+    "oil_retail_license": "成品油零售许可证",
+    "hazardous_license": "危化品许可证",
+    "station_logo_small": "站点小图",
+    "station_logo_huge": "站点大图",
+    "stations": "站点列表",
+    "tags": "标签",
+    "fast_charge_only": "仅快充",
+    "p95_channel_price": "95# 渠道价（元/升）",
+    "p98_channel_price": "98# 渠道价（元/升）"
   }
 }
