@@ -61,6 +61,20 @@
       "reconfigure_successful": "Reconfiguration was successful"
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Hybrid fuel readings",
+        "description": "Select only plug-in hybrids whose fuel level incorrectly stays at 0%. Leave electric vehicles unselected.",
+        "data": {
+          "hybrid_vins": "Use hybrid telemetry for these vehicles"
+        }
+      }
+    },
+    "abort": {
+      "not_loaded": "Load the integration before selecting vehicles."
+    }
+  },
   "entity": {
     "button": {
       "door_unlock": { "name": "Door unlock" },

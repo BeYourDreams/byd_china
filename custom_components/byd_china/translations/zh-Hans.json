@@ -35,8 +35,10 @@
   "options": {
     "step": {
       "init": {
-        "title": "更新轮询",
+        "title": "混动车油量显示",
+        "description": "仅选择剩余燃油错误地持续显示为 0% 的插电式混动车。请勿选择纯电动车。",
         "data": {
+          "hybrid_vins": "使用混动车实时数据的车辆",
           "poll_interval": "轮询间隔（秒）",
           "gps_poll_interval": "GPS 轮询间隔（秒）",
           "smart_gps_polling": "智能 GPS 轮询",
@@ -46,6 +48,9 @@
           "debug_dumps": "调试转储API响应"
         }
       }
+    },
+    "abort": {
+      "not_loaded": "请先加载集成，再选择车辆。"
     }
   },
   "entity": {

@@ -25,6 +25,7 @@ CONF_DEVICE_PROFILE = "device_profile"
 CONF_DEBUG_DUMPS = "debug_dumps"
 CONF_TARGET_BRAND = "target_brand"
 CONF_CONTROL_PIN = "control_pin"
+CONF_HYBRID_VINS = "hybrid_vins"
 CONF_AC_TEMPERATURE = "ac_temperature"
 
 DEFAULT_AC_TEMPERATURE = 25.0

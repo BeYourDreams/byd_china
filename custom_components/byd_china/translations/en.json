@@ -35,8 +35,10 @@
   "options": {
     "step": {
       "init": {
-        "title": "Update polling",
+        "title": "Hybrid fuel readings",
+        "description": "Select only plug-in hybrids whose fuel level incorrectly stays at 0%. Leave electric vehicles unselected.",
         "data": {
+          "hybrid_vins": "Use hybrid telemetry for these vehicles",
           "poll_interval": "Poll interval (seconds)",
           "gps_poll_interval": "GPS poll interval (seconds)",
           "smart_gps_polling": "Smart GPS polling",
@@ -46,6 +48,9 @@
           "debug_dumps": "Debug dump API responses"
         }
       }
+    },
+    "abort": {
+      "not_loaded": "Load the integration before selecting vehicles."
     }
   },
   "entity": {

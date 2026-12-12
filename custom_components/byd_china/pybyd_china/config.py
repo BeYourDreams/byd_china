@@ -49,6 +49,7 @@ class BydConfig:
     tbox_version: str = DEFAULT_TBOX_VERSION
     soft_type: str = DEFAULT_SOFT_TYPE
     device_type: str = DEFAULT_DEVICE_TYPE
+    hybrid_vins: frozenset[str] = frozenset()
 
 
 # ---------------------------------------------------------------------------
