@@ -36,6 +36,7 @@ from .const import (
     CONF_BASE_URL,
     CONF_DEBUG_DUMPS,
     CONF_DEVICE_PROFILE,
+    CONF_HYBRID_VINS,
     CONF_TARGET_BRAND,
     DEFAULT_DEBUG_DUMPS,
     DEFAULT_TARGET_BRAND,
@@ -114,6 +115,7 @@ class BydApi:
             base_url=entry.data[CONF_BASE_URL],
             control_pin=entry.data.get("control_pin"),
             target_brand=entry.data.get(CONF_TARGET_BRAND, DEFAULT_TARGET_BRAND),
+            hybrid_vins=frozenset(entry.options.get(CONF_HYBRID_VINS, ())),
         )
         self._client: BydClient | None = None
         self._client_lock = asyncio.Lock()

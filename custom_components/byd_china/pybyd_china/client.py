@@ -375,7 +375,8 @@ class BydClient:
         """Send a single realtime request and return (vehicleInfo, requestSerial)."""
         now_ms = int(time.time() * 1000)
         inner = self._build_inner(now_ms)
-        inner["energyType"] = "0"
+        # The default view can report zero fuel on hybrids such as the Tang DM.
+        inner["energyType"] = "1" if vin in self._config.hybrid_vins else "0"
         inner["tboxVersion"] = self._config.tbox_version
         inner["vin"] = vin
         if request_serial:

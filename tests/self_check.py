@@ -8,6 +8,7 @@ import asyncio
 import sys
 import types
 from pathlib import Path
+from unittest.mock import AsyncMock, Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,6 +24,7 @@ from byd_china.pybyd_china._state_engine import VehicleSnapshot
 from byd_china.pybyd_china.client import BydClient
 from byd_china.pybyd_china.config import BydConfig, BydSession, DeviceProfile
 from byd_china.pybyd_china.exceptions import BydSessionExpiredError
+from byd_china.pybyd_china.models.realtime import VehicleRealtimeData
 from byd_china.pybyd_china.models.vehicle import Vehicle
 
 
@@ -115,11 +117,43 @@ async def _check_retry_no_double_login() -> None:
     assert len(logins) == 1, f"expected 1 re-login, got {len(logins)}"
 
 
+async def _check_realtime_energy_type() -> None:
+    """The request and every poll must use the same per-vehicle view (#9)."""
+    config = BydConfig(username="u", password="p", hybrid_vins=frozenset({"HYBRID"}))
+    client = BydClient(config, DeviceProfile())
+    client._REALTIME_POLL_INTERVAL = 0
+    client._build_token_outer_envelope = Mock(return_value={"outer": {}, "content_key": ""})
+    client._post_secure = AsyncMock(return_value={"code": "0"})
+
+    for vin, shared, expected, fuel in (
+        ("HYBRID", False, "1", 72),
+        ("EV", True, "0", 0),
+        ("HYBRID", True, "1", 0),
+        ("UNKNOWN", False, "0", 0),
+    ):
+        client._build_token_outer_envelope.reset_mock()
+        client._decrypt_respond_data = Mock(side_effect=[
+            {"requestSerial": "first"},
+            {"requestSerial": "next"},
+            {"time": 1, "oilPercent": fuel, "oilEndurance": 383, "evEndurance": 7},
+        ])
+        raw = await client.get_vehicle_realtime(vin, is_shared=shared)
+        calls = client._build_token_outer_envelope.call_args_list
+        assert [call.args[1].get("requestSerial") for call in calls] == [None, "first", "next"]
+        for call in calls:
+            assert call.args[1]["vin"] == vin
+            assert call.args[1]["energyType"] == expected
+            assert call.kwargs["identifier_type"] == (1 if shared else None)
+        data = VehicleRealtimeData.model_validate(raw)
+        assert (data.oil_percent, data.oil_endurance, data.ev_endurance) == (fuel, 383, 7)
+
+
 def main() -> None:
     check_temp_conversion()
     check_config_fields()
     check_snapshot_merge_fields()
     asyncio.run(_check_retry_no_double_login())
+    asyncio.run(_check_realtime_energy_type())
     print("self_check: ALL PASS")
 
 

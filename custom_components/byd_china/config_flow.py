@@ -7,7 +7,8 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .pybyd_china.client import BydClient
@@ -26,6 +27,7 @@ from .const import (
     CONF_DEBUG_DUMPS,
     CONF_DEVICE_PROFILE,
     CONF_GPS_POLL_INTERVAL,
+    CONF_HYBRID_VINS,
     CONF_LANGUAGE,
     CONF_POLL_INTERVAL,
     CONF_TARGET_BRAND,
@@ -72,6 +74,13 @@ class BydVehicleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for BYD China."""
 
     VERSION = 5
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> config_entries.OptionsFlow:
+        return BydOptionsFlow()
 
     _reauth_entry: config_entries.ConfigEntry | None = None
 
@@ -314,4 +323,33 @@ class BydVehicleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reconfigure", data_schema=data_schema, errors=errors
+        )
+
+
+class BydOptionsFlow(config_entries.OptionsFlow):
+    """Choose the realtime fuel view per vehicle on mixed accounts."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        entry = self.config_entry
+        data = self.hass.data.get(DOMAIN, {}).get(entry.entry_id)
+        if not data or not data.get("coordinators"):
+            return self.async_abort(reason="not_loaded")
+
+        if user_input is not None:
+            return self.async_create_entry(
+                title="", data={**entry.options, **user_input}
+            )
+
+        vehicles = {
+            vin: f"{c.vehicle.auto_alias or c.vehicle.model_name or 'BYD'} (…{vin[-6:]})"
+            for vin, c in data["coordinators"].items()
+        }
+        selected = [vin for vin in entry.options.get(CONF_HYBRID_VINS, ()) if vin in vehicles]
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema({
+                vol.Required(CONF_HYBRID_VINS, default=selected): cv.multi_select(vehicles)
+            }),
         )
